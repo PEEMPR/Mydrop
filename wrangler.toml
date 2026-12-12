@@ -7,9 +7,14 @@ directory = "./public"
 binding = "ASSETS"
 
 [[durable_objects.bindings]]
-name = "ROOM"
-class_name = "Room"
+name = "HUB"
+class_name = "Hub"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Hub"]
+deleted_classes = ["Room"]

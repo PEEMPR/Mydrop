@@ -7,6 +7,7 @@
     "ship": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy.ps1"
   },
   "devDependencies": {
+    "qrcode-generator": "^2.0.4",
     "wrangler": "^4.173.1"
   }
 }

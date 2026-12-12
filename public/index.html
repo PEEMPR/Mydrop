@@ -2,232 +2,220 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
 <title>MyDrop</title>
-<style>
-  :root { color-scheme: dark; }
-  body { font-family: system-ui, sans-serif; background:#0c0d10; color:#e8e8ea; margin:0; padding:24px; max-width:560px; margin-inline:auto; }
-  h1 { font-size:22px; margin:0 0 16px; }
-  .card { background:#17191f; border-radius:14px; padding:16px; margin-bottom:14px; }
-  .code { font-size:36px; letter-spacing:6px; font-weight:700; }
-  input, button, textarea { font:inherit; border-radius:10px; border:1px solid #2c2f38; background:#0f1115; color:inherit; padding:10px 12px; }
-  button { background:#4f7cff; border:none; cursor:pointer; }
-  button:disabled { opacity:.4; cursor:default; }
-  .row { display:flex; gap:8px; }
-  .row > input, .row > textarea { flex:1; min-width:0; }
-  #status { font-size:14px; color:#9aa0ad; }
-  .item { padding:8px 0; border-bottom:1px solid #23262e; word-break:break-all; }
-  a { color:#8fb0ff; }
-  progress { width:100%; }
-  small { color:#9aa0ad; }
-</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3c5 7 9 11.5 9 16.5a9 9 0 0 1-18 0C7 14.5 11 10 16 3z' fill='%234f7cff'/></svg>">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<h1>MyDrop</h1>
+<main>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 7 9 11.5 9 16.5a9 9 0 0 1-18 0C7 14.5 11 10 16 3z"/></svg>
+      <h1>MyDrop</h1>
+    </div>
+    <span class="pill" id="status"><i></i><span id="status-text">กำลังเชื่อมต่อ…</span></span>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="open-guide" title="วิธีใช้" aria-label="วิธีใช้">?</button>
+      <button type="button" class="icon-btn" id="open-settings" title="ตั้งค่า" aria-label="ตั้งค่า">⚙</button>
+    </div>
+  </header>
 
-<div class="card">
-  <small>รหัสของเครื่องนี้ (ให้อีกเครื่องกรอก)</small>
-  <div class="code" id="myCode">------</div>
-  <small id="joinLink"></small>
+  <nav class="tabs" aria-label="โหมด">
+    <button type="button" data-mode="receive" class="active">รับไฟล์</button>
+    <button type="button" data-mode="send">ส่งไฟล์</button>
+  </nav>
+
+  <!-- ================= RECEIVE ================= -->
+  <section id="receive" class="panel">
+    <div class="card linked hidden" id="rx-linked">
+      <div>เชื่อมต่อกับ <b id="rx-linked-name"></b></div>
+      <div class="row-btns">
+        <button type="button" class="ghost" id="rx-send-back">ส่งกลับ</button>
+        <button type="button" class="ghost" id="rx-disconnect">ตัดการเชื่อมต่อ</button>
+      </div>
+    </div>
+
+    <div class="card pair" id="pair">
+      <h2>ให้อีกเครื่องเชื่อมมาที่นี่</h2>
+      <div class="pair-body">
+        <canvas id="qr" width="200" height="200" aria-label="QR code สำหรับส่งไฟล์มาที่เครื่องนี้"></canvas>
+        <div class="pair-info">
+          <div class="code" id="my-code">······</div>
+          <p class="muted">สแกน QR ด้วยกล้องมือถือ หรือเปิด <b id="host"></b> แล้วกด <b>ส่งไฟล์</b> ใส่รหัสนี้</p>
+          <div class="row-btns">
+            <button type="button" class="ghost" id="copy-link">คัดลอกลิงก์</button>
+            <button type="button" class="ghost" id="new-code">เปลี่ยนรหัส</button>
+          </div>
+        </div>
+      </div>
+      <p class="muted small">เครื่องใน Wi-Fi เดียวกันจะเห็นเครื่องนี้ในชื่อ <b id="my-name-hint"></b> · ถ้าไม่เห็น ให้ใช้รหัสแทน</p>
+    </div>
+
+    <div class="card">
+      <div class="list-head">
+        <h2>ที่ได้รับ</h2>
+        <button type="button" class="link-btn hidden" id="clear-inbox">ล้างรายการ</button>
+      </div>
+      <ul class="items" id="inbox"></ul>
+      <div class="empty" id="inbox-empty">
+        <b>ยังไม่มีไฟล์</b>
+        <span>เปิดหน้านี้ค้างไว้ แล้วส่งจากอีกเครื่องได้เลย</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SEND ================= -->
+  <section id="send" class="panel hidden">
+    <div class="card">
+      <h2><span class="step">1</span> เลือกเครื่องที่จะส่งไป</h2>
+
+      <div class="target hidden" id="target">
+        <span class="dev-icon" id="target-icon"></span>
+        <div class="target-text">
+          <small>ส่งไปที่</small>
+          <b id="target-name"></b>
+        </div>
+        <button type="button" class="ghost" id="change-target">เปลี่ยน</button>
+      </div>
+
+      <div id="picker">
+        <div id="nearby" class="hidden">
+          <h3>เครื่องที่เปิด MyDrop อยู่ <span id="nearby-count"></span></h3>
+          <div class="devices" id="nearby-list"></div>
+        </div>
+        <h3 id="code-title">ใส่รหัส 6 ตัวที่แสดงบนเครื่องนั้น</h3>
+        <div class="code-boxes" id="code-boxes"></div>
+        <p class="error" id="code-error"></p>
+        <p class="muted small">ไม่เห็นเครื่องที่จะส่ง? ใส่รหัส 6 ตัวแทน แล้วติ๊ก <b>จำเครื่องนี้</b> ครั้งหน้าจะขึ้นในรายการเอง</p>
+      </div>
+    </div>
+
+    <div class="card" id="compose">
+      <h2><span class="step">2</span> เลือกไฟล์หรือพิมพ์ข้อความ</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file-input" multiple hidden>
+        <b>ลากไฟล์มาวางที่นี่</b>
+        <span>หรือแตะเพื่อเลือก · กด Ctrl/⌘+V วางไฟล์ที่ก๊อปไว้ก็ได้</span>
+      </label>
+      <div class="row-btns">
+        <button type="button" class="ghost" id="paste-btn">วางจากคลิปบอร์ด</button>
+      </div>
+      <div class="text-row">
+        <textarea id="text-input" rows="2" placeholder="พิมพ์หรือวางข้อความ / ลิงก์"></textarea>
+        <button type="button" id="send-text">ส่งข้อความ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="list-head"><h2>ที่ส่ง</h2></div>
+      <ul class="items" id="outbox"></ul>
+      <div class="empty" id="outbox-empty">
+        <b>ยังไม่มีรายการ</b>
+        <span>ไฟล์และข้อความที่ส่งจะขึ้นที่นี่</span>
+      </div>
+    </div>
+  </section>
+
+  <footer>ไฟล์ส่งตรงระหว่างสองเครื่องผ่าน WebRTC (เข้ารหัส) · เซิร์ฟเวอร์ใช้แค่จับคู่เครื่อง ไม่เห็นไฟล์</footer>
+</main>
+
+<div class="toast hidden" id="toast" role="status"></div>
+<div class="banner hidden" id="remember-bar">
+  <span>จำ <b id="remember-name"></b> ไว้ไหม? ครั้งหน้าเชื่อมได้ทันที</span>
+  <button type="button" id="remember-yes">จำไว้</button>
+  <button type="button" class="ghost" id="remember-no">ไม่ต้อง</button>
 </div>
 
-<div class="card">
-  <small>หรือกรอกรหัสของอีกเครื่อง</small>
-  <div class="row">
-    <input id="peerCode" inputmode="numeric" maxlength="6" placeholder="123456">
-    <button id="joinBtn">เชื่อมต่อ</button>
+<!-- someone nearby wants to send -->
+<dialog id="ask">
+  <div class="dlg">
+    <span class="dev-icon big" id="ask-icon"></span>
+    <h2><span id="ask-name"></span></h2>
+    <p>อยากส่งไฟล์หรือข้อความมาที่เครื่องนี้</p>
+    <div class="count" id="ask-count">30</div>
+    <p class="muted small">ถ้าไม่ตอบ จะปฏิเสธให้อัตโนมัติ</p>
+    <label class="check"><input type="checkbox" id="ask-remember" checked> จำเครื่องนี้ ครั้งหน้าไม่ต้องถาม</label>
+    <div class="row-btns center">
+      <button type="button" class="ghost" id="ask-no">ไม่รับ</button>
+      <button type="button" id="ask-yes">รับ</button>
+    </div>
   </div>
-  <p id="status">กำลังเริ่ม…</p>
-</div>
+</dialog>
 
-<div class="card">
-  <div class="row">
-    <input type="file" id="fileInput" multiple disabled>
+<!-- waiting for the other side -->
+<dialog id="wait">
+  <div class="dlg">
+    <div class="spinner"></div>
+    <h2 id="wait-title">กำลังเชื่อมต่อ…</h2>
+    <p id="wait-text" class="muted"></p>
+    <div class="count" id="wait-count"></div>
+    <div class="row-btns center">
+      <button type="button" class="ghost" id="wait-cancel">ยกเลิก</button>
+    </div>
   </div>
-  <div class="row" style="margin-top:8px">
-    <textarea id="textInput" rows="2" placeholder="พิมพ์ข้อความ" disabled></textarea>
-    <button id="textBtn" disabled>ส่ง</button>
+</dialog>
+
+<!-- settings -->
+<dialog id="settings">
+  <div class="dlg wide">
+    <div class="dlg-head"><h2>ตั้งค่า</h2><button type="button" class="icon-btn" data-close>✕</button></div>
+
+    <label class="field">ชื่อเครื่องนี้
+      <input id="set-name" maxlength="40">
+      <small class="muted">เครื่องอื่นใน Wi-Fi เดียวกันจะเห็นชื่อนี้</small>
+    </label>
+
+    <div class="field">เครื่องที่จำไว้
+      <ul class="paired" id="paired-list"></ul>
+      <small class="muted" id="paired-empty">ยังไม่มี · ตอนเชื่อมต่อ ติ๊ก "จำเครื่องนี้" แล้วครั้งหน้าไม่ต้องกดรับ</small>
+    </div>
+
+    <div class="field">บันทึกไฟล์ที่ได้รับ
+      <label class="check"><input type="radio" name="save" value="download" checked> ดาวน์โหลดของเบราว์เซอร์</label>
+      <label class="check" id="save-folder-row"><input type="radio" name="save" value="folder"> โฟลเดอร์ที่เลือกเอง <span id="folder-name" class="muted"></span></label>
+      <div class="row-btns" id="folder-btns">
+        <button type="button" class="ghost" id="pick-folder">เลือกโฟลเดอร์…</button>
+        <button type="button" class="ghost hidden" id="grant-folder">อนุญาตให้บันทึกลงโฟลเดอร์</button>
+      </div>
+      <small class="muted" id="folder-unsupported">ถ้าอยากบันทึกลงโฟลเดอร์ที่เลือกเอง ให้เปิดหน้านี้ใน Chrome หรือ Edge บนคอม</small>
+    </div>
+
+    <label class="toggle"><span><b>เปิดดูไฟล์ทันทีที่ได้รับ</b><small class="muted">รูป วิดีโอ เพลง และ PDF</small></span><input type="checkbox" id="set-autoopen"></label>
+    <label class="toggle"><span><b>คัดลอกข้อความที่ได้รับทันที</b><small class="muted">ถ้าแท็บอยู่เบื้องหลัง จะคัดลอกตอนกลับมาที่แท็บ</small></span><input type="checkbox" id="set-autocopy"></label>
+    <label class="toggle"><span><b>เสียงแจ้งเตือน</b><small class="muted">เมื่อได้รับไฟล์ ข้อความ หรือมีคนขอส่ง</small></span><input type="checkbox" id="set-sound"></label>
+    <label class="toggle"><span><b>แจ้งเตือนของระบบ</b><small class="muted">เด้งเตือนตอนแท็บนี้ไม่ได้เปิดอยู่</small></span><input type="checkbox" id="set-notify"></label>
   </div>
-  <progress id="prog" value="0" max="1" hidden></progress>
-</div>
+</dialog>
 
-<div class="card">
-  <small>ที่ได้รับ / ที่ส่ง</small>
-  <div id="log"></div>
-</div>
+<!-- guide -->
+<dialog id="guide">
+  <div class="dlg wide">
+    <div class="dlg-head"><h2>วิธีใช้ MyDrop</h2><button type="button" class="icon-btn" data-close>✕</button></div>
+    <ol class="guide">
+      <li><b>เครื่องที่จะรับ</b> เปิดหน้านี้ไว้ที่แท็บ <b>รับไฟล์</b> จะเห็น QR และรหัส 6 ตัว</li>
+      <li><b>เครื่องที่จะส่ง</b> สแกน QR ด้วยกล้อง หรือเปิดเว็บนี้แล้วกด <b>ส่งไฟล์</b> → เลือกเครื่องจากรายการ หรือใส่รหัส</li>
+      <li>ถ้าเลือกจากรายการ เครื่องรับต้องกด <b>รับ</b> ก่อน (ติ๊ก "จำเครื่องนี้" ครั้งหน้าไม่ต้องกด)</li>
+      <li>ลากไฟล์มาวาง เลือกไฟล์ วางจากคลิปบอร์ด หรือพิมพ์ข้อความ แล้วส่งได้เลย ส่งได้หลายไฟล์ ไม่จำกัดขนาด</li>
+      <li>เชื่อมกันแล้ว เครื่องรับกด <b>ส่งกลับ</b> ได้ทันทีโดยไม่ต้องจับคู่ใหม่</li>
+    </ol>
+    <p class="muted small">ไฟล์วิ่งตรงระหว่างสองเครื่อง (WebRTC เข้ารหัส DTLS) ไม่ผ่านเซิร์ฟเวอร์ ถ้าเครือข่ายไม่ยอมให้ต่อตรง (เน็ตมือถือ/เน็ตบริษัทบางที่) จะส่งไม่สำเร็จ ลองใช้ Wi-Fi วงเดียวกัน</p>
+    <div class="row-btns center"><button type="button" data-close>เริ่มใช้งาน</button></div>
+  </div>
+</dialog>
 
-<script>
-const ICE = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] }; // no TURN = no relay
-const $ = (id) => document.getElementById(id);
-let ws, pc, dc, chain = Promise.resolve();
-let incoming = null, sendQueue = Promise.resolve();
+<!-- preview -->
+<dialog id="viewer" class="viewer">
+  <div class="viewer-head">
+    <span id="viewer-name"></span>
+    <a id="viewer-save" class="btn ghost">บันทึก</a>
+    <button type="button" class="icon-btn" data-close>✕</button>
+  </div>
+  <div class="viewer-body" id="viewer-body"></div>
+</dialog>
 
-const setStatus = (t) => ($("status").textContent = t);
-const randomCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0");
-
-function log(text, href, name) {
-  const div = document.createElement("div");
-  div.className = "item";
-  if (href) {
-    const a = document.createElement("a");
-    a.href = href; a.download = name; a.textContent = text;
-    div.appendChild(a);
-  } else {
-    div.textContent = text;
-  }
-  $("log").prepend(div);
-}
-
-function setReady(on) {
-  for (const id of ["fileInput", "textInput", "textBtn"]) $(id).disabled = !on;
-}
-
-function reset() {
-  setReady(false);
-  try { dc && dc.close(); } catch {}
-  try { pc && pc.close(); } catch {}
-  try { ws && ws.close(); } catch {}
-  dc = pc = ws = null;
-  incoming = null;
-  chain = Promise.resolve();
-}
-
-function openRoom(code, isHost) {
-  reset();
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?code=${code}`);
-  ws.onopen = () => setStatus(isHost ? "รออีกเครื่องเชื่อมต่อ…" : "กำลังจับคู่…");
-  ws.onerror = () => setStatus("เชื่อมต่อห้องไม่ได้ (รหัสผิดหรือห้องเต็ม)");
-  ws.onmessage = (e) => {
-    const msg = JSON.parse(e.data);
-    chain = chain.then(() => handleSignal(msg)).catch((err) => setStatus("ผิดพลาด: " + err.message));
-  };
-}
-
-const signal = (obj) => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
-
-async function handleSignal(msg) {
-  if (msg.type === "peer-joined") {
-    createPC(true);
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    signal({ type: "offer", sdp: pc.localDescription });
-  } else if (msg.type === "offer") {
-    createPC(false);
-    await pc.setRemoteDescription(msg.sdp);
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    signal({ type: "answer", sdp: pc.localDescription });
-  } else if (msg.type === "answer") {
-    await pc.setRemoteDescription(msg.sdp);
-  } else if (msg.type === "ice" && pc) {
-    await pc.addIceCandidate(msg.candidate);
-  } else if (msg.type === "peer-left" && !(dc && dc.readyState === "open")) {
-    setStatus("อีกเครื่องออกไปแล้ว");
-  }
-}
-
-function createPC(initiator) {
-  pc = new RTCPeerConnection(ICE);
-  pc.onicecandidate = (e) => e.candidate && signal({ type: "ice", candidate: e.candidate });
-  pc.onconnectionstatechange = () => {
-    if (pc.connectionState === "failed") setStatus("ต่อตรงไม่ได้ ลองใช้ Wi-Fi วงเดียวกัน");
-  };
-  if (initiator) bindDC(pc.createDataChannel("drop", { ordered: true }));
-  else pc.ondatachannel = (e) => bindDC(e.channel);
-  setStatus("กำลังเชื่อมต่อแบบเครื่องถึงเครื่อง…");
-}
-
-function bindDC(channel) {
-  dc = channel;
-  dc.binaryType = "arraybuffer";
-  dc.onopen = () => {
-    setStatus("เชื่อมต่อแล้ว ✓ ไฟล์จะส่งตรงระหว่างเครื่อง");
-    setReady(true);
-    try { ws.close(); } catch {} // signaling no longer needed
-    ws = null;
-  };
-  dc.onclose = () => {
-    setStatus("การเชื่อมต่อถูกปิด");
-    startHost();
-  };
-  dc.onmessage = (e) => {
-    if (typeof e.data === "string") {
-      const m = JSON.parse(e.data);
-      if (m.t === "text") log("💬 " + m.text);
-      else if (m.t === "meta") {
-        incoming = { ...m, parts: [], got: 0 };
-        $("prog").hidden = false;
-      } else if (m.t === "end" && incoming) {
-        const blob = new Blob(incoming.parts, { type: incoming.mime || "application/octet-stream" });
-        log(`📥 ${incoming.name} (${fmt(incoming.size)})`, URL.createObjectURL(blob), incoming.name);
-        incoming = null;
-        $("prog").hidden = true;
-      }
-    } else if (incoming) {
-      incoming.parts.push(e.data);
-      incoming.got += e.data.byteLength;
-      $("prog").value = incoming.got / incoming.size;
-    }
-  };
-}
-
-const fmt = (n) => (n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB");
-
-function waitDrain() {
-  return new Promise((resolve) => {
-    dc.bufferedAmountLowThreshold = 1 << 20;
-    dc.onbufferedamountlow = () => { dc.onbufferedamountlow = null; resolve(); };
-  });
-}
-
-async function sendFile(file) {
-  const chunk = Math.min(64 * 1024, (pc.sctp && pc.sctp.maxMessageSize) || 16 * 1024);
-  dc.send(JSON.stringify({ t: "meta", name: file.name, size: file.size, mime: file.type }));
-  $("prog").hidden = false;
-  for (let off = 0; off < file.size; off += chunk) {
-    if (dc.bufferedAmount > 8 << 20) await waitDrain();
-    dc.send(await file.slice(off, off + chunk).arrayBuffer());
-    $("prog").value = (off + chunk) / file.size;
-  }
-  dc.send(JSON.stringify({ t: "end" }));
-  $("prog").hidden = true;
-  log(`📤 ${file.name} (${fmt(file.size)})`);
-}
-
-$("fileInput").onchange = (e) => {
-  for (const f of e.target.files) sendQueue = sendQueue.then(() => sendFile(f));
-  e.target.value = "";
-};
-
-$("textBtn").onclick = () => {
-  const text = $("textInput").value.trim();
-  if (!text || !dc) return;
-  dc.send(JSON.stringify({ t: "text", text }));
-  log("📤 " + text);
-  $("textInput").value = "";
-};
-
-$("joinBtn").onclick = () => {
-  const code = $("peerCode").value.trim();
-  if (!/^\d{6}$/.test(code)) return setStatus("รหัสต้องเป็นตัวเลข 6 หลัก");
-  openRoom(code, false);
-};
-
-function startHost() {
-  const code = randomCode();
-  $("myCode").textContent = code;
-  $("joinLink").textContent = `${location.origin}/?join=${code}`;
-  openRoom(code, true);
-}
-
-const joinParam = new URLSearchParams(location.search).get("join");
-if (joinParam && /^\d{6}$/.test(joinParam)) {
-  $("myCode").textContent = "------";
-  history.replaceState(null, "", "/");
-  openRoom(joinParam, false);
-} else {
-  startHost();
-}
-</script>
+<script src="/vendor/qrcode.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>
