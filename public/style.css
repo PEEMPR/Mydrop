@@ -73,7 +73,9 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
   .pair-body { flex-direction: column; text-align: center; }
   .pair-body .row-btns { justify-content: center; }
 }
-.linked { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-color: rgba(60, 207, 142, .4); }
+.limit { border-color: var(--bad); background: rgba(255, 107, 107, .08); }
+.limit p { margin: 6px 0 0; }
+.linked {display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-color: rgba(60, 207, 142, .4); }
 .linked .row-btns { margin: 0; }
 
 .list-head { display: flex; justify-content: space-between; align-items: center; }

@@ -52,6 +52,26 @@ function newCode() {
   return c;
 }
 
+// ---------------------------------------------------------------- Cloudflare free-plan quota
+// Worker over its daily limit → Cloudflare answers 429 / error 1027; Durable Object over its limit →
+// our worker answers 429 {limit:true}. Static files are still served, so the page itself loads.
+async function probeLimit() {
+  try {
+    const r = await fetch('/health', { cache: 'no-store' });
+    if (r.status === 429) return true;
+    if (r.ok) return false;
+    return /\b1027\b|exceeded|daily (request )?limit/i.test(await r.text());
+  } catch { return false; }
+}
+// Free quotas reset at 00:00 UTC (07:00 in Thailand).
+function limitText() {
+  const reset = new Date();
+  reset.setUTCHours(24, 0, 0, 0);
+  const at = reset.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  const today = reset.toDateString() === new Date().toDateString();
+  return `ใช้โควต้าฟรีของ Cloudflare วันนี้หมดแล้ว (ติด limit) · ${today ? `รอถึง ${at} น. วันนี้` : `รอพรุ่งนี้ ${at} น.`} แล้วจะกลับมาใช้ได้เอง`;
+}
+
 // ---------------------------------------------------------------- signaling hub
 const hub = {
   ws: null, up: false, retry: 0, stopped: false, peers: [], early: new Map(), waits: [], h: {},
@@ -73,7 +93,7 @@ const hub = {
       try { m = JSON.parse(e.data); } catch { return; }
       this.handle(m);
     };
-    ws.onclose = (e) => {
+    ws.onclose = async (e) => {
       if (ws !== this.ws) return;
       clearInterval(this.ping);
       this.up = false;
@@ -82,7 +102,12 @@ const hub = {
       this.emit('down');
       if (e.code === 4000) this.stopped = true;
       if (this.stopped) return;
-      this.timer = setTimeout(() => this.open(), Math.min(15000, 1000 * 2 ** this.retry++));
+      // A WebSocket failure hides the HTTP status: ask /health whether the free daily quota ran out.
+      const limited = navigator.onLine && await probeLimit();
+      if (ws !== this.ws || this.stopped) return;
+      if (limited !== this.limited) { this.limited = limited; this.emit('limit'); }
+      const delay = limited ? 5 * 60 * 1000 : Math.min(15000, 1000 * 2 ** this.retry++);
+      this.timer = setTimeout(() => this.open(), delay);
     };
   },
   send(o) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(o)); },
@@ -97,7 +122,11 @@ const hub = {
     });
   },
   handle(m) {
-    if (m.t === 'welcome') { this.up = true; this.emit('up'); }
+    if (m.t === 'welcome') {
+      this.up = true;
+      if (this.limited) { this.limited = false; this.emit('limit'); }
+      this.emit('up');
+    }
     else if (m.t === 'peers') { this.peers = Array.isArray(m.peers) ? m.peers : []; this.emit('peers'); }
     else if (m.t === 'code-taken') this.emit('code-taken', m.code);
     else if (m.t === 'lookup') {
@@ -250,7 +279,8 @@ function setStatus() {
   const pill = $('status');
   const open = [...links.values()].filter((l) => l.open);
   let text, cls;
-  if (!hub.up && !open.length) { text = navigator.onLine ? 'กำลังเชื่อมต่อ…' : 'ออฟไลน์'; cls = navigator.onLine ? 'busy' : 'off'; }
+  if (!hub.up && !open.length && hub.limited) { text = 'ติด limit วันนี้ · รอพรุ่งนี้'; cls = 'off'; }
+  else if (!hub.up && !open.length) { text = navigator.onLine ? 'กำลังเชื่อมต่อ…' : 'ออฟไลน์'; cls = navigator.onLine ? 'busy' : 'off'; }
   else if (open.length) { text = `เชื่อมต่อกับ ${open.map((l) => l.name).join(', ')}`; cls = 'on'; }
   else { text = mode === 'receive' ? 'พร้อมรับไฟล์' : 'พร้อมส่ง'; cls = 'on'; }
   pill.className = 'pill ' + cls;
@@ -981,7 +1011,7 @@ async function checkCode() {
   $('code-error').textContent = '';
   if (code.length < 6 || lookingUp) return;
   if (code === myCode) { $('code-error').textContent = 'นี่คือรหัสของเครื่องนี้เอง ใส่รหัสของอีกเครื่อง'; return; }
-  if (!hub.up) { $('code-error').textContent = 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ รอสักครู่'; return; }
+  if (!hub.up) { $('code-error').textContent = hub.limited ? limitText() : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ รอสักครู่'; return; }
   lookingUp = true;
   const r = await hub.lookup(code);
   lookingUp = false;
@@ -1299,6 +1329,12 @@ function renderAll() { renderPairCard(); renderSend(); setStatus(); }
 
 hub.on('up', () => { setStatus(); if (startCode) { const c = startCode; startCode = null; fillCode(c); } });
 hub.on('down', setStatus);
+hub.on('limit', () => {
+  $('limit-card').classList.toggle('hidden', !hub.limited);
+  $('limit-text').textContent = limitText();
+  setStatus();
+  renderNearby();
+});
 hub.on('peers', () => { renderNearby(); });
 addEventListener('online', () => { if (!hub.up && !hub.stopped) hub.open(); });
 addEventListener('offline', setStatus);

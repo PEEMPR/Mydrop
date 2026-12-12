@@ -17,11 +17,33 @@ export default {
     if (url.pathname === "/ws") {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
       if (!ID_RE.test(url.searchParams.get("id") || "")) return new Response("bad id", { status: 400 });
-      return env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
+      try {
+        return await env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
+      } catch (err) {
+        return failure(err);
+      }
+    }
+    // Called by the page only when it can't connect: tells "daily free quota used up" apart from other errors.
+    if (url.pathname === "/health") {
+      try {
+        await env.HUB.get(env.HUB.idFromName("hub")).fetch(new Request(url.origin + "/health"));
+        return json({ ok: true });
+      } catch (err) {
+        return failure(err);
+      }
     }
     return env.ASSETS.fetch(req);
   },
 };
+
+const json = (obj, status = 200) =>
+  new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+function failure(err) {
+  const msg = String(err?.message || err);
+  const limit = /exceeded|limit|quota|overloaded/i.test(msg);
+  return json({ ok: false, limit, error: msg.slice(0, 200) }, limit ? 429 : 503);
+}
 
 function netKey(ip) {
   if (!ip) return "";
@@ -45,6 +67,7 @@ export class Hub {
 
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === "/health") return new Response("ok");
     const id = url.searchParams.get("id");
     // Same id again (reload / reconnect): the new socket wins.
     for (const ws of this.state.getWebSockets(id)) {
