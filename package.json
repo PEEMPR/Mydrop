@@ -1,0 +1,12 @@
+{
+  "name": "mydrop",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "ship": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy.ps1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}
