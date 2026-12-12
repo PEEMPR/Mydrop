@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $Worker = "mydrop"
-$Remote = "https://github.com/PEEMPR/mydrop.git"
+$Remote = "https://github.com/PEEMPR/Mydrop.git"
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Magenta }
 function Ok($text) { Write-Host "    $text" -ForegroundColor Green }
